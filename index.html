@@ -220,14 +220,16 @@
       document.getElementById('valProfit').textContent = '$' + summary.netProfit.toLocaleString(undefined, {minimumFractionDigits: 2});
       document.getElementById('valCount').textContent = summary.transactionCount;
 
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
       const sBody = document.getElementById('summaryBody');
       sBody.innerHTML = '';
       for (const item of summary.breakdown) {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><strong>${item.line}</strong></td>
-          <td>${item.name}</td>
-          <td>${item.count}</td>
+          <td><strong>${esc(item.line)}</strong></td>
+          <td>${esc(item.name)}</td>
+          <td>${esc(item.count)}</td>
           <td>$${item.totalAmount.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
         `;
         sBody.appendChild(tr);
@@ -239,11 +241,11 @@
         const tr = document.createElement('tr');
         const isInc = t.line === 'Income';
         tr.innerHTML = `
-          <td>${t.date}</td>
-          <td>${t.description}</td>
+          <td>${esc(t.date)}</td>
+          <td>${esc(t.description)}</td>
           <td style="color: ${isInc ? 'var(--green)' : 'var(--red)'}; font-weight: 600;">$${Math.abs(t.amount).toFixed(2)}</td>
-          <td><span class="tag ${isInc ? 'income' : ''}">${t.line}</span></td>
-          <td>${t.category}</td>
+          <td><span class="tag ${isInc ? 'income' : ''}">${esc(t.line)}</span></td>
+          <td>${esc(t.category)}</td>
         `;
         tBody.appendChild(tr);
       }
