@@ -24,42 +24,63 @@ export const SCHEDULE_C_LINES = [
   { line: 'Income', name: 'Gross Receipts / Sales', keywords: ['deposit', 'client payment', 'stripe payout', 'invoice payment', 'revenue', 'wire in', 'ach credit', 'sales'] },
 ];
 
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const INCOME_LINE = SCHEDULE_C_LINES.find(l => l.line === 'Income');
+const INCOME_RE = new RegExp(INCOME_LINE.keywords.map(escapeRegExp).join('|'));
+
+const EXPENSE_KEYWORD_MAP = new Map();
+const EXPENSE_KEYWORDS = [];
+for (const cat of SCHEDULE_C_LINES) {
+  if (cat.line === 'Income') continue;
+  for (const kw of cat.keywords) {
+    if (!EXPENSE_KEYWORD_MAP.has(kw)) {
+      EXPENSE_KEYWORD_MAP.set(kw, { line: cat.line, category: cat.name, confidence: 0.85 });
+      EXPENSE_KEYWORDS.push(kw);
+    }
+  }
+}
+const EXPENSE_RE = new RegExp(EXPENSE_KEYWORDS.map(escapeRegExp).join('|'));
+
+const INCOME_RESULT = Object.freeze({ line: 'Income', category: 'Gross Receipts / Sales', confidence: 0.9 });
+const UNCATEGORIZED_RESULT = Object.freeze({ line: 'Line 27a', category: 'Other expenses (Uncategorized)', confidence: 0.3 });
+const AMOUNT_STRIP_RE = /[^0-9.-]/g;
+
 export function categorizeTransaction(description, amount = 0) {
   const desc = String(description).toLowerCase();
-  
+
   // If positive credit and sounds like revenue
-  if (amount > 0) {
-    for (const kw of SCHEDULE_C_LINES.find(l => l.line === 'Income').keywords) {
-      if (desc.includes(kw)) {
-        return { line: 'Income', category: 'Gross Receipts / Sales', confidence: 0.9 };
-      }
-    }
+  if (amount > 0 && INCOME_RE.test(desc)) {
+    return { ...INCOME_RESULT };
   }
 
-  for (const cat of SCHEDULE_C_LINES) {
-    if (cat.line === 'Income') continue;
-    for (const kw of cat.keywords) {
-      if (desc.includes(kw)) {
-        return { line: cat.line, category: cat.name, confidence: 0.85 };
-      }
-    }
+  const m = EXPENSE_RE.exec(desc);
+  if (m) {
+    return { ...EXPENSE_KEYWORD_MAP.get(m[0]) };
   }
 
-  return { line: 'Line 27a', category: 'Other expenses (Uncategorized)', confidence: 0.3 };
+  return { ...UNCATEGORIZED_RESULT };
 }
 
 export function parseCSV(csvText) {
   const lines = csvText.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
   if (lines.length === 0) return [];
 
-  // Simple RFC4180-aware CSV parser
+  // Simple RFC4180-aware CSV parser with unquoted fast path
   function parseRow(rowStr) {
+    if (!rowStr.includes('"')) {
+      const parts = rowStr.split(',');
+      for (let i = 0; i < parts.length; i++) parts[i] = parts[i].trim();
+      return parts;
+    }
     const cells = [];
     let cur = '';
     let inQuotes = false;
     for (let i = 0; i < rowStr.length; i++) {
       const char = rowStr[i];
-      if (char === '"' && (i === 0 || rowStr[i-1] !== '\\')) {
+      if (char === '"' && (i === 0 || rowStr[i - 1] !== '\\')) {
         inQuotes = !inQuotes;
       } else if (char === ',' && !inQuotes) {
         cells.push(cur.trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
@@ -73,7 +94,7 @@ export function parseCSV(csvText) {
   }
 
   const header = parseRow(lines[0]).map(h => h.toLowerCase());
-  
+
   // Detect date, description, and amount columns
   let dateIdx = header.findIndex(h => h.includes('date') || h.includes('time'));
   let descIdx = header.findIndex(h => h.includes('desc') || h.includes('payee') || h.includes('memo') || h.includes('name'));
@@ -83,14 +104,15 @@ export function parseCSV(csvText) {
   if (descIdx === -1) descIdx = 1;
   if (amountIdx === -1) amountIdx = 2;
 
+  const minCols = Math.max(dateIdx, descIdx, amountIdx);
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
     const cols = parseRow(lines[i]);
-    if (cols.length <= Math.max(dateIdx, descIdx, amountIdx)) continue;
+    if (cols.length <= minCols) continue;
 
     const rawDate = cols[dateIdx] || '';
     const rawDesc = cols[descIdx] || '';
-    const rawAmt = parseFloat((cols[amountIdx] || '0').replace(/[^0-9.-]/g, '')) || 0;
+    const rawAmt = parseFloat((cols[amountIdx] || '0').replace(AMOUNT_STRIP_RE, '')) || 0;
 
     const cat = categorizeTransaction(rawDesc, rawAmt);
 
