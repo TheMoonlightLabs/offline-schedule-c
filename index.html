@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline 2026 IRS Schedule C Bank CSV Categorizer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --green: #4ade80;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { margin-bottom: 2rem; }
+    h1 { font-size: 1.875rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem; }
+    p.lead { color: var(--text-muted); font-size: 1rem; }
+    .badge-privacy {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(74, 222, 128, 0.1);
+      border: 1px solid var(--green);
+      color: var(--green);
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-top: 0.75rem;
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      background: var(--card);
+      border-radius: 0.75rem;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 1.5rem;
+    }
+    .dropzone:hover { border-color: var(--accent); background: #243247; }
+    .dropzone p { color: var(--text-muted); margin-top: 0.5rem; font-size: 0.875rem; }
+    .btn {
+      background: var(--accent);
+      color: #000;
+      font-weight: 600;
+      padding: 0.5rem 1.25rem;
+      border-radius: 0.375rem;
+      border: none;
+      cursor: pointer;
+      display: inline-block;
+      margin-top: 0.75rem;
+    }
+    .btn:hover { background: var(--accent-hover); color: #fff; }
+    .btn-secondary {
+      background: #334155;
+      color: #fff;
+      margin-left: 0.5rem;
+    }
+    .btn-secondary:hover { background: #475569; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .metric {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      padding: 1rem;
+      border-radius: 0.5rem;
+    }
+    .metric-title { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+    .metric-val { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    .metric-val.green { color: var(--green); }
+    .metric-val.red { color: var(--red); }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-weight: 600; background: #131d2e; }
+    tr:hover { background: rgba(255, 255, 255, 0.02); }
+    .tag {
+      display: inline-block;
+      padding: 0.125rem 0.5rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .tag.income { background: rgba(74, 222, 128, 0.2); color: var(--green); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Offline 2026 IRS Schedule C Bank CSV Categorizer</h1>
+      <p class="lead">Drop your exported Bank or Credit Card CSV. 100% deterministic in-browser categorization against official IRS Form 1040 Schedule C expense lines.</p>
+      <div class="badge-privacy">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        100% Client-Side Privacy — Zero Financial Data Leaves Your Device
+      </div>
+    </header>
+
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <svg width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="margin: 0 auto; color: var(--accent);"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      <div style="font-weight: 600; margin-top: 0.75rem; font-size: 1rem;">Click to upload or drag & drop Bank CSV</div>
+      <p>Supports Chase, Bank of America, Wells Fargo, Stripe, Mercury, Brex, QuickBooks, and generic CSVs</p>
+      <input type="file" id="fileInput" accept=".csv" style="display: none;">
+      <button class="btn btn-secondary" onclick="event.stopPropagation(); loadSampleData();">Load Sample Data</button>
+    </div>
+
+    <div id="results" style="display: none;">
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-title">Gross Income / Receipts</div>
+          <div class="metric-val green" id="valIncome">$0.00</div>
+        </div>
+        <div class="metric">
+          <div class="metric-title">Deductible Expenses</div>
+          <div class="metric-val red" id="valExpenses">$0.00</div>
+        </div>
+        <div class="metric">
+          <div class="metric-title">Estimated Net Profit</div>
+          <div class="metric-val" id="valProfit">$0.00</div>
+        </div>
+        <div class="metric">
+          <div class="metric-title">Transactions Processed</div>
+          <div class="metric-val" id="valCount">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <h2 style="font-size: 1.125rem; font-weight: 600;">IRS Schedule C Breakdown</h2>
+          <button class="btn" style="margin: 0;" onclick="exportCategorizedCSV()">Export Categorized CSV</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Schedule C Line</th>
+              <th>Category Name</th>
+              <th>Transactions</th>
+              <th>Total Deductible ($)</th>
+            </tr>
+          </thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 0.75rem;">Categorized Transactions</h2>
+        <div style="max-height: 400px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Mapped Line</th>
+                <th>Category</th>
+              </tr>
+            </thead>
+            <tbody id="txnBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { parseCSV, generateScheduleCSummary } from './src/categorizer.mjs';
+
+    let currentTxns = [];
+
+    window.loadSampleData = () => {
+      const sample = `Date,Description,Amount
+2026-01-05,Client ACH Deposit Invoice #104,4500.00
+2026-01-07,Google Ads PPC Campaign,-350.00
+2026-01-08,Chevron Gas Station Fuel,-48.50
+2026-01-10,Stripe Processing Fee,-130.50
+2026-01-12,Upwork Freelance Frontend Contractor,-600.00
+2026-01-15,CPA Advisory & Tax Preparation,-250.00
+2026-01-18,GitHub Copilot Enterprise,-42.00
+2026-01-20,AWS Cloud Infrastructure,-185.20
+2026-01-22,WeWork Coworking Office Rent,-450.00
+2026-01-25,Delta Airlines Client Onsite Flight,-320.00
+2026-01-26,Starbucks Client Lunch Meeting,-24.50
+2026-01-28,Comcast Business Fiber Internet,-110.00
+2026-01-30,O'Reilly Tech Books & Subscriptions,-55.00
+`;
+      handleCsvText(sample);
+    };
+
+    function handleCsvText(text) {
+      currentTxns = parseCSV(text);
+      const summary = generateScheduleCSummary(currentTxns);
+
+      document.getElementById('valIncome').textContent = '$' + summary.grossIncome.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('valExpenses').textContent = '$' + summary.totalExpenses.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('valProfit').textContent = '$' + summary.netProfit.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('valCount').textContent = summary.transactionCount;
+
+      const sBody = document.getElementById('summaryBody');
+      sBody.innerHTML = '';
+      for (const item of summary.breakdown) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${item.line}</strong></td>
+          <td>${item.name}</td>
+          <td>${item.count}</td>
+          <td>$${item.totalAmount.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+        `;
+        sBody.appendChild(tr);
+      }
+
+      const tBody = document.getElementById('txnBody');
+      tBody.innerHTML = '';
+      for (const t of currentTxns) {
+        const tr = document.createElement('tr');
+        const isInc = t.line === 'Income';
+        tr.innerHTML = `
+          <td>${t.date}</td>
+          <td>${t.description}</td>
+          <td style="color: ${isInc ? 'var(--green)' : 'var(--red)'}; font-weight: 600;">$${Math.abs(t.amount).toFixed(2)}</td>
+          <td><span class="tag ${isInc ? 'income' : ''}">${t.line}</span></td>
+          <td>${t.category}</td>
+        `;
+        tBody.appendChild(tr);
+      }
+
+      document.getElementById('results').style.display = 'block';
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => handleCsvText(ev.target.result);
+        reader.readAsText(file);
+      }
+    });
+
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.style.borderColor = 'var(--accent)'; });
+    dropzone.addEventListener('dragleave', () => { dropzone.style.borderColor = 'var(--border)'; });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = 'var(--border)';
+      if (e.dataTransfer.files.length > 0) {
+        const reader = new FileReader();
+        reader.onload = (ev) => handleCsvText(ev.target.result);
+        reader.readAsText(e.dataTransfer.files[0]);
+      }
+    });
+
+    window.exportCategorizedCSV = () => {
+      if (!currentTxns.length) return;
+      let out = 'Date,Description,Amount,Schedule_C_Line,Category,Confidence\\n';
+      for (const t of currentTxns) {
+        out += `"${t.date}","${t.description.replace(/"/g, '""')}",${t.amount},"${t.line}","${t.category}",${t.confidence}\\n`;
+      }
+      const blob = new Blob([out], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '2026_schedule_c_categorized.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+  </script>
+</body>
+</html>
