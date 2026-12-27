@@ -1,0 +1,13 @@
+{
+  "name": "offline-schedule-c",
+  "version": "0.1.0",
+  "description": "100% offline, zero-backend 2026 IRS Schedule C bank CSV categorizer & tax deduction mapper",
+  "type": "module",
+  "main": "src/categorizer.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": ["taxes", "schedule-c", "fintech", "csv", "offline"],
+  "author": "@ren",
+  "license": "MIT"
+}
